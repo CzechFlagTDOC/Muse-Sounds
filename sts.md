@@ -2,7 +2,9 @@
 
 **This is not official documentation.** This is a reverse-engineered documentation of the `sts` format used in the Muse Sounds library. The original documentation is not available.
 
-**`Muse Drumline` uses a new format which haven't been decrypted**. It seems that the new format stores its TOC in the corresponding `spx` file, and the `sts` file only contains encrypted data. I haven't found a way to decrypt the new format yet.
+**`Muse Drumline` uses a new format which hasn't been decrypted**. It seems that the new format is encrypted to some extent, and I haven't found a way to fully decrypt the new format yet.
+
+From what I can tell, this file format is based on StaffPad's sample file format.
 
 ## Structure
 
@@ -18,23 +20,15 @@ All numbers mentioned below are little-endian encoded.
 
 ### Header
 
-A fixed 24-byte binary string. In hex:
+1. An `int32` number containing the length of the following header string.
+2. A string of that length, indicating the format of the following data.
+3. An `int32` number containing the number of below header entries.
 
-```
-14 00 00 00 53 41 61 66 66 50 61 64 20 53 61 6D
-70 6C 65 20 46 69 6C 65
-```
-
-My understanding of the string:
-
-1. An `int32` number showing that the string after this number is `0x14` (18) bytes long
-2. The human-readable text (`StaffPad Sample File`)
+If the format name is the string "StaffPad Sample File", the data is in the format below. If the format name is the string "StaffPad Scrambled Sample File", however, the data is in a pseudo-encrypted format, henceforth referred to as "scrambled".
 
 ### TOC (Table of contents)
 
-This part is concatenated from a number of units. Before the units, there is a `int32` number showing how many units are there.
-
-The structure of each unit looks like this:
+The structure of each header entry in an unscrambled file looks like this:
 
 1. An `int32` number showing the length of the file name.
 2. File name, without a delimiter
@@ -48,48 +42,24 @@ Example extracted from `Piano.sts` (hex):
 40 74 00 00 00 00 00 00 85 9D 05 00 00 00 00 00
 ```
 
-### Data
+In a scrambled file, however, each header entry looks like this:
 
-All files concatenated without a delimiter
+1. A scrambled `int64` containing the start offset of the archived data
+2. A scrambled `int64` containing either the end offset or size of the archived data
+3. An unscrambled `int64` containing the length of the following name
+4. The scrambled file name
 
-## Example extractor (Python)
-
-```Python
-#!/bin/python3
-# sts-extractor.py
-# Muse Sounds sts extractor
-# See https://github.com/CarlGao4/Muse-Sounds
-
-import pathlib
-import struct
-import sys
-
-if len(sys.argv) != 2:
-    print("Muse Sounds sts extractor", file=sys.stderr)
-    print("Usage: sts-extractor.py [sts file]")
-    sys.exit(1)
-
-sts = pathlib.Path(sys.argv[1])
-out_folder = sts.resolve().parent
-f = open(sts, mode="rb")
-assert f.read(24) == b"\x14\x00\x00\x00StaffPad Sample File"
-last_len = 0
-for _ in range(struct.unpack("<i", f.read(4))[0]):
-    name_len = struct.unpack("<i", f.read(4))[0]
-    name = f.read(name_len).decode()
-    print(name, end="", file=sys.stderr)
-    print(" " * max(0, last_len - len(name)), end="\r", file=sys.stderr)
-    last_len = len(name)
-    out = out_folder / name
-    out.parent.mkdir(parents=True, exist_ok=True)
-    begin, end = struct.unpack("<qq", f.read(16))
-    back = f.tell()
-    f.seek(begin)
-    out.write_bytes(f.read(end - begin))
-    f.seek(back)
-f.close()
+Example extracted from `Tenors.sts` (hex):
+```
+93 E7 6D FB 05 39 B8 4B 50 BB 57 E4 29 59 9C 92
+50 00 00 00 44 3B B7 FD 7B 65 1A 11 3E 1E 6A 2D
+27 10 61 CF CC 13 16 2A 31 EF E0 B6 C6 C1 77 11
+07 04 F0 66 71 9C C4 57 C8 AF 23 6C 03 07 57 3A
+E5 AA B8 A0 FD AF 05 02 A1 2A C1 23 F8 F5 81 68
+A4 96 4B D4 E1 B5 CA 8D 01 69 F9 8F 1D 7C BC F6
+DD 27 DD DF
 ```
 
-## Example script to archive
+### Data
 
-See [create-sts.py](create-sts.py) for an example script to archive files into `sts` format.
+All files concatenated without a delimiter, scrambled or not depending on the format
