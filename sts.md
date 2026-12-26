@@ -23,7 +23,6 @@ All numbers mentioned below are little-endian encoded.
 1. An `int32` number containing the length of the following header string.
 2. A string of that length, indicating the format of the following data.
 3. An `int32` number containing the number of below header entries.
-4. If the file is "scrambled", a 16-byte encryption key.
 
 If the format name is the string "StaffPad Sample File", the data is in the format below. If the format name is the string "StaffPad Scrambled Sample File", however, the data is in a pseudo-encrypted format, henceforth referred to as "scrambled".
 
@@ -32,16 +31,16 @@ If the format name is the string "StaffPad Sample File", the data is in the form
 The structure of each header entry in an unscrambled file looks like this:
 
 1. An `int32` number showing the length of the file name.
-2. The potentially scrambled file name.
-3. A potentially scrambled `int64` number showing the begin byte of the file (inclusive) in this file.
-4. A potentially scrambled `int64` number showing the end byte of the file (exclusive) in this file.
+2. The file name.
+3. An `int64` number showing the begin byte of the file (inclusive) in this file.
+4. An `int64` number showing the end byte of the file (exclusive) in this file.
 
-Example extracted from `Piano.sts` (hex):
-```
-1C 00 00 00 53 74 65 69 6E 77 61 79 5F 4D 69 78
-65 64 5F 66 5F 75 70 5F 41 23 30 2E 6F 70 75 73
-40 74 00 00 00 00 00 00 85 9D 05 00 00 00 00 00
-```
+The structure of each header entry in a scrambled file looks like this:
+
+3. A scrambled `int64` number showing the begin byte of the file (inclusive) in this file.
+4. A scrambled `int64` number showing the end byte of the file (exclusive) in this file.
+1. An `int32` number showing the length of the file name.
+2. The file name.
 
 ### Data
 
